@@ -75,6 +75,8 @@ jobs:
         entry:
           - { framework: vitest, runner: macos-latest, kernel: Darwin, pattern: 'specs/*.spec.js' }
           - { framework: jest, runner: '["ubuntu-latest"]', kernel: Linux, pattern: '' }
+          # A runner group object, as used for self-hosted groups; a real group needs an organization.
+          - { framework: node, runner: '{"labels":["ubuntu-latest"]}', kernel: Linux, pattern: '' }
     uses: ./.github/workflows/testlanes.yml
     with:
       framework: ${{ matrix.entry.framework }}
@@ -82,11 +84,11 @@ jobs:
       timeout-minutes: 15
       max-parallel: 1
       fail-fast: true
-      install-node-version: '26.13.1'
-      node-version: '24.22.3'
+      install-node-version: '26.14.0'
+      node-version: '24.23.0'
       working-directory: fixtures/${{ matrix.entry.framework }}
       install-command: npm ci --prefix ../.. && npm ci
-      setup: test "$(uname -s)" = "${{ matrix.entry.kernel }}" && test "$(node --version)" = v24.22.3
+      setup: test "$(uname -s)" = "${{ matrix.entry.kernel }}" && test "$(node --version)" = v24.23.0
       group-by: filesize
       shards: 2
       pattern: ${{ matrix.entry.pattern }}
@@ -109,7 +111,8 @@ jobs:
       runs-on: windows-latest
       working-directory: fixtures/${{ matrix.entry.framework }}
       install-command: npm ci --prefix ../.. && npm ci
-      setup: if ($env:OS -ne 'Windows_NT') { exit 1 }
+      # Proves the caller's scripts run in PowerShell 7 on Windows, not Windows PowerShell or Bash.
+      setup: if ($PSVersionTable.PSEdition -ne 'Core' -or $env:OS -ne 'Windows_NT') { exit 1 }
       shards: 2
       artifact-prefix: integration-windows-${{ matrix.entry.framework }}
 
@@ -124,7 +127,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set Up Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -166,7 +169,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Set Up Node
-        uses: actions/setup-node@v7.1.0
+        uses: actions/setup-node@v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm

@@ -11,7 +11,7 @@ Runtime-balanced Vitest, Jest, and node:test shards for GitHub Actions, with tim
 Add testlanes as a development dependency, pinning the same version as the workflow tag:
 
 ```sh
-npm install --save-dev testlanes@0.2.0
+npm install --save-dev testlanes@0.3.0
 ```
 
 Requires Node.js 22.12 or newer and Vitest 3 to 5, Jest 29 or 30, or the built-in node:test runner, installed with npm, pnpm, or Yarn using a `node_modules` linker.
@@ -31,13 +31,21 @@ permissions:
 jobs:
   test:
     name: Test
-    uses: dblock/testlanes/.github/workflows/testlanes.yml@v0.2.0
+    uses: dblock/testlanes/.github/workflows/testlanes.yml@v0.3.0
     with:
       framework: vitest
       shards: 8
 ```
 
 Vitest and Jest test files come from the runner's own listing (`vitest list` or `jest --listTests`), so your configuration's include and exclude settings apply. node:test cannot list files, so testlanes matches the default `node --test` patterns, such as `**/*.test.js` and `**/test/**/*.js`, outside `node_modules`; set `pattern` to select others, for example `test/**/*.test.js`. The first run groups files by size. Each successful push to the default branch records per-file timings, and later runs, including PRs, balance shards by those timings without updating them.
+
+### Benchmarks
+
+Four shards cut [npm-package-release](https://github.com/dblock/npm-package-release)'s slowest test worker from 199 to 90 seconds on Windows and 170 to 57.5 seconds on macOS.
+
+<img src="assets/npm-package-release-benchmarks.png" alt="Slowest worker test time per environment in npm-package-release: unsharded 46 to 199 seconds, and the median of four runs with four shards 31 to 90 seconds." width="640">
+
+Sources: [unsharded run](https://github.com/dblock/npm-package-release/actions/runs/45908637236), [four sharded runs](https://github.com/dblock/npm-package-release/actions/runs/46006042274) of [npm-package-release#69](https://github.com/dblock/npm-package-release/pull/69), and [the blog post](https://code.dblock.org/2026/11/26/automatic-javascript-test-sharding-on-github-actions.html).
 
 ### Coverage
 
@@ -47,7 +55,7 @@ Wrap each shard's tests with a coverage tool and upload its report, then send ev
 jobs:
   test:
     name: Test
-    uses: dblock/testlanes/.github/workflows/testlanes.yml@v0.2.0
+    uses: dblock/testlanes/.github/workflows/testlanes.yml@v0.3.0
     with:
       framework: node
       test-wrapper: '["c8","--reporter=lcov"]'
@@ -82,10 +90,10 @@ jobs:
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
       - run: npm ci
       - id: plan
-        uses: dblock/testlanes@v0.2.0
+        uses: dblock/testlanes@v0.3.0
         with:
           framework: vitest
           shards: '4'
@@ -98,7 +106,7 @@ jobs:
         entry: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7.0.1
-      - uses: actions/setup-node@v7.1.0
+      - uses: actions/setup-node@v7.2.0
       - run: npm ci
       - env:
           FILES: ${{ join(matrix.entry.files, ' ') }}
@@ -123,12 +131,12 @@ The `testlanes.yml` workflow accepts these inputs.
 | `install-node-version` | | Node.js version for installing dependencies, planning, and collecting timings; shards switch to `node-version` before `setup` and tests. Empty uses the test Node.js for everything. |
 | `install-command` | | Dependency installation command; empty runs `npm ci`, `pnpm install --frozen-lockfile`, or `yarn install` with a frozen lockfile, detected from the lockfile and `packageManager`; run with Bash, or PowerShell on Windows. |
 | `setup` | | Shell commands run in each shard after installing dependencies, such as starting services; Bash on Linux and macOS, PowerShell on Windows. |
-| `runs-on` | `ubuntu-latest` | Runner label or JSON array of labels for every job; Linux, macOS, and Windows are supported. |
+| `runs-on` | `ubuntu-latest` | Runner label, JSON array of labels such as `'["self-hosted","linux"]'`, or JSON object such as `'{"group":"ci-runners","labels":["linux"]}'` for every job, including self-hosted runners and runner groups on Linux, macOS, and Windows. testlanes' own steps need no shell or preinstalled Node.js, only network access to GitHub and the npm registry; a custom `install-command` or `setup` runs in the runner's default shell, Bash on Linux and macOS or PowerShell on Windows. |
 | `timeout-minutes` | `360` | Timeout for each job. |
 | `max-parallel` | `256` | Maximum concurrent shards. |
 | `fail-fast` | `false` | Cancel other shards when one fails. |
 | `artifact-prefix` | `testlanes` | Unique artifact prefix when calling the workflow more than once in a workflow file. |
-| `artifact-retention-days` | `30` | Retention for plans and shard results; `0` uses the repository default. |
+| `artifact-retention-days` | `30` | Retention for shard results; `0` uses the repository default. |
 | `timings-retention-days` | `90` | Retention for trusted timing history; `0` uses the repository default. |
 
 The standalone action accepts `framework` (`vitest`, `jest`, or `node`), `working-directory`, `pattern`, `shards`, `group-by`, `test-args`, and `timings`, an optional testlanes timing file. It outputs `matrix`, an array of `shard` numbers and `files`, and the chosen `group-by`.
